@@ -137,12 +137,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <h2 style="margin: 0; font-size: clamp(30px, 4vw, 40px)">Solicite uma análise do seu imóvel</h2>
 <p style="margin: 0; font-size: 17px; line-height: 1.6; color: #C9D3DB">Preencha todos os campos e anexe os documentos e fotos disponíveis.</p>
 </div>
-<form id="form-analise" action="https://formsubmit.co/imovelcomdivida@gmail.com" method="POST" enctype="multipart/form-data" style="background: #FFFFFF; color: #1C2630; border-radius: 12px; padding: clamp(24px, 4vw, 44px); box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">
-<input type="hidden" name="_subject" id="f-subject" value="Novo imóvel para análise">
-<input type="hidden" name="_template" value="table">
-<input type="hidden" name="_captcha" value="false">
-<input type="hidden" name="_next" id="f-next" value="">
-<input type="hidden" name="Situação do imóvel" id="f-situacao" value="">
+<form id="form-analise" novalidate style="background: #FFFFFF; color: #1C2630; border-radius: 12px; padding: clamp(24px, 4vw, 44px); box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">
 <input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position: absolute; left: -9999px; width: 1px; height: 1px">
 <div style="display: flex; flex-direction: column; gap: 16px; padding-bottom: 28px; border-bottom: 1px solid #E2DED5">
 <p style="font-family: 'Space Grotesk', sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #8A3F06; margin: 0">1 · Contato e valores</p>
@@ -189,7 +184,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <h3 style="margin: 0; font-size: 26px; color: #0F2A3D">Recebemos seus dados</h3>
 <p style="margin: 0; font-size: 16px; line-height: 1.6; color: #4A5560">Nossa equipe fará a análise inicial e retornará pelo WhatsApp informado em até [PRAZO] dias úteis.</p>
 <p style="margin: 0; font-size: 16px; line-height: 1.6; color: #4A5560">Se faltou algum documento, vá separando: certidão atualizada de ônus reais, comprovantes das dívidas (boletos, extratos ou notificações) e, se houver, documentos do inventário ou do divórcio.</p>
-<a href="./#contato"  style="align-self: flex-start; font: inherit; font-size: 15px; font-weight: 600; background: transparent; color: #0F2A3D; border: 1px solid #0F2A3D; border-radius: 6px; padding: 12px 20px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center">Enviar outro imóvel</a>
+<a href="./#contato" onclick="location.reload()"  style="align-self: flex-start; font: inherit; font-size: 15px; font-weight: 600; background: transparent; color: #0F2A3D; border: 1px solid #0F2A3D; border-radius: 6px; padding: 12px 20px; min-height: 44px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center">Enviar outro imóvel</a>
 </div>
 
 
@@ -206,28 +201,68 @@ button:disabled{opacity:.45;cursor:not-allowed}
 
 </div>
 <script>
+// ================================================================
+// COLE ABAIXO, ENTRE AS ASPAS, O LINK DO APP DA WEB DO GOOGLE APPS SCRIPT
+var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzYnxTWuJzTHv6sztAKBnjVJi04mSNTITzpsKTTf-R1IqA6Q44ep8YioXPKIb-BjU-Ang/exec';
+// ================================================================
 (function(){
   var f=document.getElementById('form-analise'), btn=document.getElementById('btn-enviar'),
       aviso=document.getElementById('aviso-obrig'), erro=document.getElementById('aviso-erro');
-  var LIM=10*1024*1024;
-  document.getElementById('f-next').value=location.origin+location.pathname+'?enviado=1#contato';
-  function total(){var t=0;['f-fotos','f-rgi'].forEach(function(id){var fl=document.getElementById(id).files;for(var i=0;i<fl.length;i++)t+=fl[i].size});return t}
+  var LIM_DOCS=15*1024*1024;
+  function $(id){return document.getElementById(id)}
+  function totalDocs(){var t=0,fl=$('f-rgi').files;for(var i=0;i<fl.length;i++)t+=fl[i].size;return t}
   function check(){
     var box=f.querySelectorAll('input.sit:checked').length>0;
-    var big=total()>LIM;
-    erro.hidden=!big; if(big) erro.textContent='Os arquivos somam mais de 10 MB. Reduza o tamanho ou a quantidade de fotos e documentos.';
+    var big=totalDocs()>LIM_DOCS;
+    erro.hidden=!big; if(big) erro.textContent='Os documentos somam mais de 15 MB. Envie arquivos menores ou em menor quantidade.';
     var ok=f.checkValidity()&&box&&!big;
     btn.disabled=!ok; aviso.hidden=ok;
   }
+  function lerBase64(file){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result).split(',')[1])};r.onerror=rej;r.readAsDataURL(file)})}
+  function reduzirFoto(file){
+    return new Promise(function(res){
+      var img=new Image(), url=URL.createObjectURL(file);
+      img.onload=function(){
+        var max=1600, w=img.width, h=img.height, k=Math.min(1,max/Math.max(w,h));
+        var c=document.createElement('canvas'); c.width=Math.round(w*k); c.height=Math.round(h*k);
+        c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url);
+        res({nome:file.name.replace(/\.[^.]+$/,'')+'.jpg',tipo:'image/jpeg',base64:c.toDataURL('image/jpeg',0.8).split(',')[1]});
+      };
+      img.onerror=function(){URL.revokeObjectURL(url);lerBase64(file).then(function(b){res({nome:file.name,tipo:file.type||'application/octet-stream',base64:b})})};
+      img.src=url;
+    });
+  }
+  async function montarArquivos(){
+    var out=[], fotos=$('f-fotos').files, docs=$('f-rgi').files;
+    for(var i=0;i<fotos.length;i++){var r=await reduzirFoto(fotos[i]);r.categoria='Foto';out.push(r)}
+    for(var j=0;j<docs.length;j++){
+      var d=docs[j];
+      if(/^image\//.test(d.type)){var r2=await reduzirFoto(d);r2.categoria='Documento';out.push(r2)}
+      else out.push({nome:d.name,tipo:d.type||'application/pdf',base64:await lerBase64(d),categoria:'Documento'});
+    }
+    return out;
+  }
   f.addEventListener('input',check); f.addEventListener('change',check);
-  f.addEventListener('submit',function(e){
-    check(); if(btn.disabled){e.preventDefault();return}
-    var s=[].map.call(f.querySelectorAll('input.sit:checked'),function(c){return c.parentNode.textContent.trim()});
-    document.getElementById('f-situacao').value=s.join('; ');
-    document.getElementById('f-subject').value='Novo imóvel para análise – '+document.getElementById('f-nome').value+' – dívida R$ '+document.getElementById('f-valor').value;
-    btn.disabled=true; btn.textContent='ENVIANDO...';
+  f.addEventListener('submit',async function(e){
+    e.preventDefault(); check(); if(btn.disabled) return;
+    btn.disabled=true; btn.textContent='ENVIANDO... aguarde'; erro.hidden=true;
+    try{
+      var situacao=[].map.call(f.querySelectorAll('input.sit:checked'),function(c){return c.parentNode.textContent.trim()}).join('; ');
+      var payload={
+        armadilha: f.querySelector('input[name=_honey]').value,
+        campos:{nome:$('f-nome').value.trim(),whatsapp:$('f-tel').value.trim(),email:$('f-email').value.trim(),
+                valorDivida:$('f-valor').value.trim(),valorPretendido:$('f-pretendido').value.trim(),situacao:situacao},
+        arquivos: await montarArquivos()
+      };
+      var r=await fetch(SCRIPT_URL,{method:'POST',body:JSON.stringify(payload)});
+      var j=await r.json();
+      if(!j.ok) throw new Error(j.erro||'falha');
+      f.hidden=true; $('sucesso').hidden=false; $('contato').scrollIntoView({behavior:'smooth'});
+    }catch(err){
+      btn.disabled=false; btn.textContent='ENVIAR PARA ANÁLISE';
+      erro.hidden=false; erro.textContent='Não foi possível enviar agora. Verifique sua conexão e tente novamente.';
+    }
   });
-  if(new URLSearchParams(location.search).get('enviado')==='1'){f.hidden=true;document.getElementById('sucesso').hidden=false}
   check();
 })();
 </script>
